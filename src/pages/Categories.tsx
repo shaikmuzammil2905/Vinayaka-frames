@@ -1,19 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
+import { CATEGORIES } from '../data/mockData';
 
 export const Categories = () => {
-  const [categories, setCategories] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState<any[]>(CATEGORIES);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
-    api.getCategories().then(data => {
-      if (active) {
-        setCategories(data);
-        setLoading(false);
-      }
-    });
+    api.getCategories()
+      .then(data => {
+        if (active && data && data.length > 0) {
+          setCategories(data);
+        }
+      })
+      .catch(err => {
+        console.error('Error loading categories:', err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => { active = false; };
   }, []);
 

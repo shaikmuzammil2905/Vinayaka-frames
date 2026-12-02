@@ -1,31 +1,42 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ProductCard } from '../components/ProductCard';
-import { Product } from '../data/mockData';
+import { Product, PRODUCTS, CATEGORIES } from '../data/mockData';
 import { api } from '../lib/api';
 interface ProductListingProps {
   isDealsPage?: boolean;
 }
+
+const toSlug = (val: string) =>
+  val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const ProductListing: React.FC<ProductListingProps> = ({ isDealsPage = false }) => {
   const { categoryId } = useParams<{ categoryId?: string }>();
   const [searchParams] = useSearchParams();
   const search = searchParams.get('search') || '';
 
-  const [allProducts, setAllProducts] = useState<Product[]>([]);
-  const [allCategories, setAllCategories] = useState<any[]>([]);
+  const initialProducts = useMemo(() => {
+    if (categoryId && !isDealsPage) {
+      const clean = toSlug(categoryId);
+      return PRODUCTS.filter(p => toSlug(p.category) === clean);
+    }
+    return PRODUCTS;
+  }, [categoryId, isDealsPage]);
+
+  const [allProducts, setAllProducts] = useState<Product[]>(initialProducts);
+  const [allCategories, setAllCategories] = useState<any[]>(CATEGORIES);
   const [sortBy, setSortBy] = useState('featured');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    setAllProducts(initialProducts);
     
     if (categoryId && !isDealsPage) {
       api.getProductsByCategorySlug(categoryId).then(data => {
         if (active) {
-          if (data) setAllProducts(data);
+          if (data && data.length > 0) setAllProducts(data);
           setLoading(false);
         }
       }).catch(err => {
@@ -35,7 +46,7 @@ export const ProductListing: React.FC<ProductListingProps> = ({ isDealsPage = fa
     } else {
       api.getProducts().then(data => {
         if (active) {
-          if (data) setAllProducts(data);
+          if (data && data.length > 0) setAllProducts(data);
           setLoading(false);
         }
       }).catch(err => {
@@ -45,11 +56,11 @@ export const ProductListing: React.FC<ProductListingProps> = ({ isDealsPage = fa
     }
 
     api.getCategories().then(cats => {
-      if (active && cats) setAllCategories(cats);
+      if (active && cats && cats.length > 0) setAllCategories(cats);
     }).catch(console.error);
 
     return () => { active = false; };
-  }, [categoryId, isDealsPage]);
+  }, [categoryId, isDealsPage, initialProducts]);
 
   const activeCategory = useMemo(() => {
     if (!categoryId) return null;

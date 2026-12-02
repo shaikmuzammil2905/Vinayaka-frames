@@ -1,5 +1,19 @@
-import { supabase } from './supabase';
-import { Product, SizeOption, FinishType } from '../data/mockData';
+import { supabase, isSupabaseConfigured } from './supabase';
+import { Product, PRODUCTS, CATEGORIES, REVIEWS } from '../data/mockData';
+
+const QUERY_TIMEOUT_MS = 5000;
+
+async function withTimeout<T>(promise: PromiseLike<T>, ms = QUERY_TIMEOUT_MS): Promise<T> {
+  return await Promise.race([
+    Promise.resolve(promise),
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error('Request timed out')), ms)
+    ),
+  ]);
+}
+
+const toSlug = (value: string) =>
+  value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // Map database product to frontend Product interface
 const mapProduct = (dbProduct: any): Product => {
@@ -43,36 +57,43 @@ const mapProduct = (dbProduct: any): Product => {
 
 export const api = {
   async getProducts() {
-    const { data, error } = await supabase
-      .from('products')
-      .select(`
-        *,
-        categories(name),
-        product_images(image_url, is_main),
-        product_sizes(size, price, is_led),
-        product_finishes(finish_type)
-      `)
-      .eq('active', true)
-      .order('created_at', { ascending: false });
+    if (!isSupabaseConfigured) return PRODUCTS;
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('products')
+          .select(`
+            *,
+            categories(name),
+            product_images(image_url, is_main),
+            product_sizes(size, price, is_led),
+            product_finishes(finish_type)
+          `)
+          .eq('active', true)
+          .order('created_at', { ascending: false })
+      );
 
-    if (error) {
-      console.error('Error fetching products:', error);
-      return [];
-    }
-
-    // Sort images so main is first
-    data.forEach(p => {
-      if (p.product_images) {
-        p.product_images.sort((a: any, b: any) => (a.is_main === b.is_main ? 0 : a.is_main ? -1 : 1));
+      if (error || !data || data.length === 0) {
+        if (error) console.error('Error fetching products:', error);
+        return PRODUCTS;
       }
-    });
 
-    return data.map(mapProduct);
+      // Sort images so main is first
+      data.forEach(p => {
+        if (p.product_images) {
+          p.product_images.sort((a: any, b: any) => (a.is_main === b.is_main ? 0 : a.is_main ? -1 : 1));
+        }
+      });
+
+      return data.map(mapProduct);
+    } catch (err) {
+      console.error('Fallback to local products:', err);
+      return PRODUCTS;
+    }
   },
 
   async getProductById(idOrSlug: string) {
     if (!idOrSlug) return null;
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrSlug);
 
     const LEGACY_ID_MAP: Record<string, string> = {
       p1: '5c06c350-f02d-4b01-a6eb-ea65cc87e278',
@@ -81,157 +102,216 @@ export const api = {
       p4: '907a5662-ef0a-4541-ae11-d8696cbd246f',
     };
 
-    const targetId = LEGACY_ID_MAP[idOrSlug] || idOrSlug;
-    const targetIsUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    const findFallbackProduct = () => {
+      const legacySlugMap: Record<string, string> = {
+        p1: 'personalized-couple-frame',
+        p2: 'personalized-baby-birth-frame',
+        p3: 'led-heart-lamp',
+        p4: 'custom-collage-frame',
+      };
+      const key = legacySlugMap[idOrSlug] || idOrSlug;
+      return PRODUCTS.find(p => p.id === key || p.slug === key) || null;
+    };
 
-    let query = supabase
-      .from('products')
-      .select(`
-        *,
-        categories(name),
-        product_images(image_url, is_main),
-        product_sizes(size, price, is_led),
-        product_finishes(finish_type)
-      `);
+    if (!isSupabaseConfigured) return findFallbackProduct();
 
-    if (targetIsUuid) {
-      query = query.eq('id', targetId);
-    } else {
-      query = query.eq('slug', targetId);
+    try {
+      const targetId = LEGACY_ID_MAP[idOrSlug] || idOrSlug;
+      const targetIsUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+
+      let query = supabase
+        .from('products')
+        .select(`
+          *,
+          categories(name),
+          product_images(image_url, is_main),
+          product_sizes(size, price, is_led),
+          product_finishes(finish_type)
+        `);
+
+      if (targetIsUuid) {
+        query = query.eq('id', targetId);
+      } else {
+        query = query.eq('slug', targetId);
+      }
+
+      const { data, error } = await withTimeout(query.maybeSingle());
+
+      if (error || !data) {
+        return findFallbackProduct();
+      }
+      
+      if (data.product_images) {
+        data.product_images.sort((a: any, b: any) => (a.is_main === b.is_main ? 0 : a.is_main ? -1 : 1));
+      }
+
+      return mapProduct(data);
+    } catch (err) {
+      console.error('Fallback to local product:', err);
+      return findFallbackProduct();
     }
-
-    const { data, error } = await query.maybeSingle();
-
-    if (error || !data) {
-      return null;
-    }
-    
-    if (data.product_images) {
-      data.product_images.sort((a: any, b: any) => (a.is_main === b.is_main ? 0 : a.is_main ? -1 : 1));
-    }
-
-    return mapProduct(data);
   },
 
   async getProductsByCategorySlug(slugOrId: string) {
     if (!slugOrId) return [];
-    
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slugOrId);
-    let categoryId: string | null = null;
 
-    if (isUuid) {
-      categoryId = slugOrId;
-    } else {
-      // Find category by slug
-      const { data: categoryData } = await supabase
-        .from('categories')
-        .select('id, name, slug')
-        .eq('slug', slugOrId)
-        .maybeSingle();
+    const findFallbackByCategory = () => {
+      const clean = toSlug(slugOrId);
+      return PRODUCTS.filter(p => toSlug(p.category) === clean);
+    };
 
-      if (categoryData?.id) {
-        categoryId = categoryData.id;
+    if (!isSupabaseConfigured) return findFallbackByCategory();
+
+    try {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slugOrId);
+      let categoryId: string | null = null;
+
+      if (isUuid) {
+        categoryId = slugOrId;
       } else {
-        // Fallback: match by converted name
-        const cleanSlug = slugOrId.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-        const { data: allCats } = await supabase.from('categories').select('id, name, slug');
-        const match = allCats?.find(c => 
-          c.slug === slugOrId || 
-          c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') === cleanSlug
+        const { data: categoryData } = await withTimeout(
+          supabase
+            .from('categories')
+            .select('id, name, slug')
+            .eq('slug', slugOrId)
+            .maybeSingle()
         );
-        if (match) {
-          categoryId = match.id;
+
+        if (categoryData?.id) {
+          categoryId = categoryData.id;
+        } else {
+          const cleanSlug = toSlug(slugOrId);
+          const { data: allCats } = await withTimeout(
+            supabase.from('categories').select('id, name, slug')
+          );
+          const match = allCats?.find(c => 
+            c.slug === slugOrId || 
+            toSlug(c.name) === cleanSlug
+          );
+          if (match) {
+            categoryId = match.id;
+          }
         }
       }
-    }
 
-    if (!categoryId) {
-      return [];
-    }
-
-    const { data, error } = await supabase
-      .from('products')
-      .select(`
-        *,
-        categories(name),
-        product_images(image_url, is_main),
-        product_sizes(size, price, is_led),
-        product_finishes(finish_type)
-      `)
-      .eq('category_id', categoryId)
-      .eq('active', true)
-      .order('created_at', { ascending: false });
-
-    if (error || !data) {
-      console.error('Error fetching products by category:', error);
-      return [];
-    }
-
-    data.forEach(p => {
-      if (p.product_images) {
-        p.product_images.sort((a: any, b: any) => (a.is_main === b.is_main ? 0 : a.is_main ? -1 : 1));
+      if (!categoryId) {
+        return findFallbackByCategory();
       }
-    });
 
-    return data.map(mapProduct);
+      const { data, error } = await withTimeout(
+        supabase
+          .from('products')
+          .select(`
+            *,
+            categories(name),
+            product_images(image_url, is_main),
+            product_sizes(size, price, is_led),
+            product_finishes(finish_type)
+          `)
+          .eq('category_id', categoryId)
+          .eq('active', true)
+          .order('created_at', { ascending: false })
+      );
+
+      if (error || !data || data.length === 0) {
+        if (error) console.error('Error fetching products by category:', error);
+        return findFallbackByCategory();
+      }
+
+      data.forEach(p => {
+        if (p.product_images) {
+          p.product_images.sort((a: any, b: any) => (a.is_main === b.is_main ? 0 : a.is_main ? -1 : 1));
+        }
+      });
+
+      return data.map(mapProduct);
+    } catch (err) {
+      console.error('Fallback to local category products:', err);
+      return findFallbackByCategory();
+    }
   },
 
   async getCategories() {
-    const { data, error } = await supabase
-      .from('categories')
-      .select('*')
-      .eq('active', true)
-      .order('created_at', { ascending: true });
+    if (!isSupabaseConfigured) return CATEGORIES;
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('categories')
+          .select('*')
+          .eq('active', true)
+          .order('created_at', { ascending: true })
+      );
 
-    if (error) {
-      console.error('Error fetching categories:', error);
-      return [];
+      if (error || !data || data.length === 0) {
+        if (error) console.error('Error fetching categories:', error);
+        return CATEGORIES;
+      }
+
+      return data.map(c => ({
+        id: c.slug, // Map slug to id for frontend
+        slug: c.slug,
+        name: c.name,
+        image: c.image_url,
+      }));
+    } catch (err) {
+      console.error('Fallback to local categories:', err);
+      return CATEGORIES;
     }
-
-    return data.map(c => ({
-      id: c.slug, // Map slug to id for frontend
-      name: c.name,
-      image: c.image_url,
-    }));
   },
 
   async getSiteSettings() {
-    const { data, error } = await supabase
-      .from('site_settings')
-      .select('*');
+    if (!isSupabaseConfigured) return {};
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('site_settings')
+          .select('*')
+      );
 
-    if (error) {
-      console.error('Error fetching settings:', error);
+      if (error || !data) {
+        if (error) console.error('Error fetching settings:', error);
+        return {};
+      }
+
+      const settings: Record<string, any> = {};
+      data.forEach(row => {
+        settings[row.setting_key] = row.setting_value;
+      });
+      return settings;
+    } catch (err) {
+      console.error('Error fetching settings:', err);
       return {};
     }
-
-    const settings: Record<string, any> = {};
-    data.forEach(row => {
-      settings[row.setting_key] = row.setting_value;
-    });
-    return settings;
   },
 
   async getReviews() {
-    const { data, error } = await supabase
-      .from('reviews')
-      .select('*')
-      .eq('approved', true)
-      .order('created_at', { ascending: false });
+    if (!isSupabaseConfigured) return REVIEWS;
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('reviews')
+          .select('*')
+          .eq('approved', true)
+          .order('created_at', { ascending: false })
+      );
 
-    if (error) {
-      console.error('Error fetching reviews:', error);
-      return [];
+      if (error || !data || data.length === 0) {
+        if (error) console.error('Error fetching reviews:', error);
+        return REVIEWS;
+      }
+
+      return data.map(r => ({
+        id: r.id,
+        name: r.customer_name,
+        role: 'Verified Buyer',
+        content: r.content,
+        rating: r.rating,
+        date: new Date(r.created_at).toLocaleDateString(),
+      }));
+    } catch (err) {
+      console.error('Fallback to local reviews:', err);
+      return REVIEWS;
     }
-
-    return data.map(r => ({
-      id: r.id,
-      name: r.customer_name,
-      role: 'Verified Buyer',
-      content: r.content,
-      rating: r.rating,
-      date: new Date(r.created_at).toLocaleDateString(),
-    }));
   },
 
   async submitReview(review: { customer_name: string; rating: number; content: string; product_id?: string }) {
@@ -433,83 +513,106 @@ export const api = {
   // VIDEO REVIEWS
   // ============================================================
   async getVideoReviews() {
-    const { data, error } = await supabase
-      .from('customer_video_reviews')
-      .select('*, products(name)')
-      .eq('is_active', true)
-      .order('display_order', { ascending: true })
-      .order('created_at', { ascending: false });
+    if (!isSupabaseConfigured) return [];
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('customer_video_reviews')
+          .select('*, products(name)')
+          .eq('is_active', true)
+          .order('display_order', { ascending: true })
+          .order('created_at', { ascending: false })
+      );
 
-    if (error) {
-      console.error('Error fetching video reviews:', error);
+      if (error || !data) {
+        if (error) console.error('Error fetching video reviews:', error);
+        return [];
+      }
+
+      return data.map((r: any) => ({
+        id: r.id,
+        customerName: r.customer_name,
+        reviewText: r.review_text,
+        rating: r.rating,
+        videoUrl: r.video_url,
+        thumbnailUrl: r.thumbnail_url,
+        productName: r.products?.name,
+      }));
+    } catch (err) {
+      console.error('Error fetching video reviews:', err);
       return [];
     }
-
-    return data.map((r: any) => ({
-      id: r.id,
-      customerName: r.customer_name,
-      reviewText: r.review_text,
-      rating: r.rating,
-      videoUrl: r.video_url,
-      thumbnailUrl: r.thumbnail_url,
-      productName: r.products?.name,
-    }));
   },
 
   // ============================================================
   // REELS
   // ============================================================
   async getReels() {
-    const { data, error } = await supabase
-      .from('reels')
-      .select('*, products(name)')
-      .eq('is_active', true)
-      .order('display_order', { ascending: true })
-      .order('created_at', { ascending: false });
+    if (!isSupabaseConfigured) return [];
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('reels')
+          .select('*, products(name)')
+          .eq('is_active', true)
+          .order('display_order', { ascending: true })
+          .order('created_at', { ascending: false })
+      );
 
-    if (error) {
-      console.error('Error fetching reels:', error);
+      if (error || !data) {
+        if (error) console.error('Error fetching reels:', error);
+        return [];
+      }
+
+      return data.map((r: any) => ({
+        id: r.id,
+        title: r.title,
+        description: r.description,
+        videoUrl: r.video_url,
+        thumbnailUrl: r.thumbnail_url,
+        productName: r.products?.name,
+      }));
+    } catch (err) {
+      console.error('Error fetching reels:', err);
       return [];
     }
-
-    return data.map((r: any) => ({
-      id: r.id,
-      title: r.title,
-      description: r.description,
-      videoUrl: r.video_url,
-      thumbnailUrl: r.thumbnail_url,
-      productName: r.products?.name,
-    }));
   },
 
   // ============================================================
   // PERSONALIZATION FIELDS
   // ============================================================
   async getPersonalizationFields(productId: string) {
-    if (!productId) return [];
-    const { data, error } = await supabase
-      .from('personalization_fields')
-      .select('*')
-      .eq('product_id', productId)
-      .eq('is_active', true)
-      .order('display_order', { ascending: true });
+    if (!productId || !isSupabaseConfigured) return [];
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('personalization_fields')
+          .select('*')
+          .eq('product_id', productId)
+          .eq('is_active', true)
+          .order('display_order', { ascending: true })
+      );
 
-    if (error) {
-      console.error('Error fetching personalization fields:', error);
+      if (error || !data) {
+        if (error) console.error('Error fetching personalization fields:', error);
+        return [];
+      }
+
+      return data.map((f: any) => ({
+        id: f.id,
+        fieldLabel: f.field_label,
+        fieldType: f.field_type,
+        placeholder: f.placeholder,
+        helpText: f.help_text,
+        options: f.options ? JSON.parse(f.options) : [],
+        isRequired: f.is_required,
+        displayOrder: f.display_order,
+        isActive: f.is_active,
+      }));
+    } catch (err) {
+      console.error('Error fetching personalization fields:', err);
       return [];
     }
-
-    return data.map((f: any) => ({
-      id: f.id,
-      fieldLabel: f.field_label,
-      fieldType: f.field_type,
-      placeholder: f.placeholder,
-      helpText: f.help_text,
-      options: f.options ? JSON.parse(f.options) : [],
-      isRequired: f.is_required,
-      displayOrder: f.display_order,
-      isActive: f.is_active,
-    }));
   },
 
   // ============================================================
@@ -690,18 +793,27 @@ export const api = {
   // PRODUCT SIZES & PRICES (DYNAMIC DB)
   // ============================================================
   async getProductSizes(productId: string) {
-    if (!productId) return [];
-    const { data, error } = await supabase
-      .from('product_sizes')
-      .select('*')
-      .eq('product_id', productId)
-      .order('price', { ascending: true });
+    if (!productId || !isSupabaseConfigured) return [];
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productId);
+    if (!isUuid) return [];
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('product_sizes')
+          .select('*')
+          .eq('product_id', productId)
+          .order('price', { ascending: true })
+      );
 
-    if (error) {
-      console.error('Error fetching product sizes:', error);
+      if (error) {
+        console.error('Error fetching product sizes:', error);
+        return [];
+      }
+      return data || [];
+    } catch (err) {
+      console.error('Error fetching product sizes:', err);
       return [];
     }
-    return data || [];
   },
 
   async saveProductSize(sizeData: { id?: string; product_id: string; size: string; price: number; is_led?: boolean }) {

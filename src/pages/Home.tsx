@@ -7,6 +7,7 @@ import { CustomerReviews } from '../components/CustomerReviews';
 import { CustomerVideoReviews } from '../components/CustomerVideoReviews';
 import { ReelsSection } from '../components/ReelsSection';
 import { api } from '../lib/api';
+import { PRODUCTS, CATEGORIES } from '../data/mockData';
 
 import dealImage from '../assets/deal-image-9.png';
 import grandLookImage from '../assets/grand-look.png';
@@ -16,8 +17,8 @@ import promoBg from '../assets/promo-bg.png';
 import birthdaySpecialBg from '../assets/birthday-special.png';
 
 export const Home = () => {
-  const [products, setProducts] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>(PRODUCTS);
+  const [categories, setCategories] = useState<any[]>(CATEGORIES);
 
   useEffect(() => {
     let active = true;
