@@ -160,8 +160,8 @@ export const uploadVideoHelper = async (
   onProgress?.(15, 'Uploading video to storage...');
 
   // 3. Direct browser XHR upload to Supabase Storage with accurate byte progress
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://fcyjbljpgdggmomlisxf.supabase.co';
-  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://dfjsuqnfyaujecrygmgl.supabase.co';
+  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmanN1cW5meWF1amVjcnlnbWdsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMTAyMTcsImV4cCI6MjExMzU4NjIxN30.kFGr_8e0Z-murHSmjUBLftWnwCRtdCOO6XPvIix3uJo';
 
   // Retrieve current active session if admin is logged in
   const { data: sessionData } = await supabase.auth.getSession();
@@ -280,7 +280,7 @@ export const deleteStorageMedia = async (mediaUrl: string, bucketFallback: strin
   if (!mediaUrl) return false;
   try {
     // Check if the URL points to our Supabase Storage
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://fcyjbljpgdggmomlisxf.supabase.co';
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://dfjsuqnfyaujecrygmgl.supabase.co';
     if (!mediaUrl.includes(supabaseUrl) && !mediaUrl.includes('/storage/v1/object/public/')) {
       // External URL or Cloudinary, do not delete
       return false;

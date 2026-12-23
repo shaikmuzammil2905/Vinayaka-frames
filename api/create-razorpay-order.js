@@ -3,8 +3,8 @@ function cleanVal(val) {
   return String(val).replace(/["'\r\n\t ]/g, '');
 }
 
-const SUPABASE_URL = cleanVal(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL) || 'https://fcyjbljpgdggmomlisxf.supabase.co';
-const SUPABASE_KEY = cleanVal(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjeWpibGpwZ2RnZ21vbWxpc3hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk3NDYxNzUsImV4cCI6MjEwNTMyMjE3NX0.ad7SXUA31dTgKzs91t1yaQAL8BNB8ziMQ1NQ8VWzkWY';
+const SUPABASE_URL = cleanVal(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL) || 'https://dfjsuqnfyaujecrygmgl.supabase.co';
+const SUPABASE_KEY = cleanVal(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmanN1cW5meWF1amVjcnlnbWdsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMTAyMTcsImV4cCI6MjExMzU4NjIxN30.kFGr_8e0Z-murHSmjUBLftWnwCRtdCOO6XPvIix3uJo';
 
 // Guaranteed Live Razorpay Credentials
 const DEFAULT_LIVE_KEY_ID = 'rzp_live_Tgy0yqru5LmwIb';
