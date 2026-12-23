@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { REVIEWS, PRODUCTS } from '../../data/mockData';
 import { Loader2, Star, Check, X, Trash2, Plus, MessageSquare, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -31,18 +32,34 @@ export const AdminReviews = () => {
       .from('reviews')
       .select('*, products(name)')
       .order('created_at', { ascending: false });
-    if (error) toast.error('Failed to load reviews');
-    else setReviews(data || []);
+    if (error || !data || data.length === 0) {
+      setReviews(
+        REVIEWS.map(r => ({
+          id: r.id,
+          customer_name: r.name,
+          rating: r.rating,
+          content: r.content,
+          approved: true,
+          created_at: new Date().toISOString(),
+        }))
+      );
+    } else {
+      setReviews(data);
+    }
     setLoading(false);
   };
 
   const fetchProducts = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('products')
       .select('id, name')
       .eq('active', true)
       .order('name');
-    setProducts(data || []);
+    if (error || !data || data.length === 0) {
+      setProducts(PRODUCTS.map(p => ({ id: p.id, name: p.name })));
+    } else {
+      setProducts(data);
+    }
   };
 
   const handleApprove = async (id: string) => {

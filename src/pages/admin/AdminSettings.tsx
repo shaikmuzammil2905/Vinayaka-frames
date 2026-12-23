@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { DEFAULT_SITE_SETTINGS } from '../../data/mockData';
 import { Loader2, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -12,10 +13,14 @@ export const AdminSettings = () => {
 
   const fetchSettings = async () => {
     const { data, error } = await supabase.from('site_settings').select('*');
-    if (error) { toast.error('Failed to load settings'); setLoading(false); return; }
+    if (error || !data || data.length === 0) {
+      setSettings(DEFAULT_SITE_SETTINGS);
+      setLoading(false);
+      return;
+    }
     
-    const mapped: Record<string, any> = {};
-    data?.forEach(row => { mapped[row.setting_key] = { id: row.id, ...row.setting_value }; });
+    const mapped: Record<string, any> = { ...DEFAULT_SITE_SETTINGS };
+    data.forEach(row => { mapped[row.setting_key] = { id: row.id, ...row.setting_value }; });
     setSettings(mapped);
     setLoading(false);
   };

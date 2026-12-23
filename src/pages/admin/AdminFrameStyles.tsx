@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../../lib/api';
+import { FRAME_STYLES_SEED } from '../../data/mockData';
 import { uploadImageHelper } from '../../lib/imageUtils';
 import { Plus, Edit, Trash2, Search, Filter, Loader2, Save, X, Image as ImageIcon, CheckCircle, Eye, EyeOff, Layers } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -49,10 +50,10 @@ export const AdminFrameStyles = () => {
     setLoading(true);
     try {
       const data = await api.getAdminFrameStyles();
-      setFrames(data || []);
+      setFrames(data && data.length > 0 ? data : FRAME_STYLES_SEED);
     } catch (e) {
       console.error('Error fetching frame styles:', e);
-      toast.error('Failed to load frame styles');
+      setFrames(FRAME_STYLES_SEED);
     } finally {
       setLoading(false);
     }

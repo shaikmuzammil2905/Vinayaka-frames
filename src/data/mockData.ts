@@ -426,6 +426,39 @@ export const REVIEWS = [
   },
 ];
 
+export const FRAME_STYLES_SEED = [
+  { id: 'fs-1', name: 'Classic Black', imageUrl: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=400&q=80', thickness: '1 Inch', additionalPrice: 0, displayOrder: 1, isActive: true },
+  { id: 'fs-2', name: 'Golden Beaded', imageUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=400&q=80', thickness: '1 Inch', additionalPrice: 0, displayOrder: 2, isActive: true },
+  { id: 'fs-3', name: 'Royal Mahogany', imageUrl: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=400&q=80', thickness: '1 Inch', additionalPrice: 0, displayOrder: 3, isActive: true },
+  { id: 'fs-4', name: 'Vintage Ornate', imageUrl: 'https://images.unsplash.com/photo-1507608158173-1dcec673a2e5?auto=format&fit=crop&w=400&q=80', thickness: '1 Inch', additionalPrice: 0, displayOrder: 4, isActive: true },
+  { id: 'fs-5', name: 'Sleek White', imageUrl: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=400&q=80', thickness: '1 Inch', additionalPrice: 0, displayOrder: 5, isActive: true },
+  { id: 'fs-6', name: 'Premium Texture', imageUrl: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=400&q=80', thickness: '1 Inch', additionalPrice: 0, displayOrder: 6, isActive: true },
+  { id: 'fs-7', name: 'Premium Beading', imageUrl: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=400&q=80', thickness: '1.5 Inch', additionalPrice: 0, displayOrder: 7, isActive: true },
+  { id: 'fs-8', name: 'Royal Gold', imageUrl: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=400&q=80', thickness: '1.5 Inch', additionalPrice: 0, displayOrder: 8, isActive: true },
+  { id: 'fs-9', name: 'Classic Brown', imageUrl: 'https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=400&q=80', thickness: '1.5 Inch', additionalPrice: 0, displayOrder: 9, isActive: true },
+  { id: 'fs-10', name: 'Vintage Wood', imageUrl: 'https://images.unsplash.com/photo-1478147427282-58a87a120781?auto=format&fit=crop&w=400&q=80', thickness: '1.5 Inch', additionalPrice: 0, displayOrder: 10, isActive: true },
+];
+
+export const DEFAULT_SITE_SETTINGS = {
+  hero: {
+    heading: 'Turn Your Memories Into Timeless Frames',
+    subtitle: 'Handcrafted personalized photo frames, LED lamps, and thoughtful gifts delivered across India with FREE gift packing.',
+  },
+  banner: {
+    show: true,
+    text: '🎁 FREE Gift Packing on Every Order • 🚚 All Over India Delivery Available • ✨ Custom Frames Available',
+  },
+  contact: {
+    phone: '9398277441',
+    whatsapp: '9398277441',
+    email: 'vinayakframes123@gmail.com',
+    address: 'Beside Sai Baba Temple, Hyderabad, Telangana',
+  },
+  footer: {
+    copyright: '© 2026 Vinayak Frames & Gifts. All Rights Reserved.',
+  },
+};
+
 export const MOCK_DATA = {
   products: PRODUCTS,
   categories: CATEGORIES,

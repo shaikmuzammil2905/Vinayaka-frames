@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
+import { PRODUCTS } from '../../data/mockData';
 import { Plus, Edit, Trash2, Loader2, Save, ArrowLeft, Eye, EyeOff, Film } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { uploadVideoHelper, deleteStorageMedia } from '../../lib/videoUtils';
@@ -55,14 +56,18 @@ export const AdminReels = () => {
       .select('*, products(name)')
       .order('display_order', { ascending: true })
       .order('created_at', { ascending: false });
-    if (error) toast.error('Failed to load reels');
+    if (error) setReels([]);
     else setReels(data || []);
     setLoading(false);
   };
 
   const fetchProducts = async () => {
-    const { data } = await supabase.from('products').select('id, name').eq('active', true).order('name');
-    setProducts(data || []);
+    const { data, error } = await supabase.from('products').select('id, name').eq('active', true).order('name');
+    if (error || !data || data.length === 0) {
+      setProducts(PRODUCTS.map(p => ({ id: p.id, name: p.name })));
+    } else {
+      setProducts(data);
+    }
   };
 
   const openCreate = () => {

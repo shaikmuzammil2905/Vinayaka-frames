@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { api } from '../../lib/api';
+import { PRODUCTS, FRAME_SIZES } from '../../data/mockData';
 import { Plus, Edit, Trash2, Search, Loader2, Save, X, Maximize2, DollarSign, CheckCircle, Tag } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -48,15 +49,21 @@ export const AdminSizesPrices = () => {
           .eq('active', true)
           .order('name');
         
-        if (!error && data) {
+        if (!error && data && data.length > 0) {
           setProducts(data);
           // Default to Baby Birth Frame if present, otherwise first product
           const babyProd = data.find(p => p.slug === 'personalized-baby-birth-frame' || p.name.toLowerCase().includes('baby'));
           if (babyProd) {
             setSelectedProductId(babyProd.id);
-          } else if (data.length > 0) {
+          } else {
             setSelectedProductId(data[0].id);
           }
+        } else {
+          const fallback = PRODUCTS.map(p => ({ id: p.id, name: p.name, slug: p.slug || p.id }));
+          setProducts(fallback);
+          const babyProd = fallback.find(p => p.slug === 'personalized-baby-birth-frame' || p.name.toLowerCase().includes('baby'));
+          if (babyProd) setSelectedProductId(babyProd.id);
+          else if (fallback.length > 0) setSelectedProductId(fallback[0].id);
         }
       } catch (e) {
         console.error('Error fetching products:', e);
@@ -73,7 +80,19 @@ export const AdminSizesPrices = () => {
     setLoadingSizes(true);
     try {
       const data = await api.getProductSizes(prodId);
-      setSizes(data || []);
+      if (data && data.length > 0) {
+        setSizes(data);
+      } else {
+        const prod = PRODUCTS.find(p => p.id === prodId || p.slug === prodId);
+        const fallbackSizes = (prod?.sizes || FRAME_SIZES).map((s, idx) => ({
+          id: `${prodId}-size-${idx}`,
+          product_id: prodId,
+          size: s.size,
+          price: s.price,
+          is_led: s.size.includes('LED') || false,
+        }));
+        setSizes(fallbackSizes);
+      }
     } catch (e) {
       console.error('Error loading product sizes:', e);
       toast.error('Failed to load sizes');

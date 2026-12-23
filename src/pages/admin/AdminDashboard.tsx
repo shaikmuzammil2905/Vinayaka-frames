@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { api } from '../../lib/api';
+import { PRODUCTS, CATEGORIES, REVIEWS } from '../../data/mockData';
 import { Package, Tag, Star, Eye, TrendingUp, Clock, Loader2, ShoppingCart, IndianRupee, CheckCircle, AlertCircle, XCircle, Banknote, Settings } from 'lucide-react';
 
 export const AdminDashboard = () => {
@@ -52,14 +53,24 @@ export const AdminDashboard = () => {
       ]);
 
       setStats({
-        totalProducts: totalProducts || 0,
-        activeProducts: activeProducts || 0,
-        totalCategories: totalCategories || 0,
-        totalReviews: totalReviews || 0,
+        totalProducts: totalProducts || PRODUCTS.length,
+        activeProducts: activeProducts || PRODUCTS.filter(p => p.stock !== false).length,
+        totalCategories: totalCategories || CATEGORIES.length,
+        totalReviews: totalReviews || REVIEWS.length,
         pendingReviews: pendingReviews || 0,
-        featuredProducts: featuredProducts || 0,
+        featuredProducts: featuredProducts || PRODUCTS.filter(p => p.isBestSeller).length,
       });
-      setRecentProducts(recent || []);
+      setRecentProducts(
+        recent && recent.length > 0
+          ? recent
+          : PRODUCTS.slice(0, 5).map(p => ({
+              id: p.id,
+              name: p.name,
+              price: p.price,
+              active: true,
+              created_at: new Date().toISOString(),
+            }))
+      );
 
       // Fetch order stats
       const dashStats = await api.getDashboardStats();

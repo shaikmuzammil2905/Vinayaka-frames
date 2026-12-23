@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { PRODUCTS, CATEGORIES } from '../../data/mockData';
 import { Loader2, Upload, Trash2, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -16,8 +17,25 @@ export const AdminMedia = () => {
       .from('product_images')
       .select('*, products(name)')
       .order('created_at', { ascending: false });
-    if (error) toast.error('Failed to load media');
-    else setImages(data || []);
+    if (error || !data || data.length === 0) {
+      const fallbackImgs = [
+        ...PRODUCTS.flatMap(p =>
+          (p.images || []).map((url, idx) => ({
+            id: `${p.id}-img-${idx}`,
+            image_url: url,
+            products: { name: p.name },
+          }))
+        ),
+        ...CATEGORIES.map(c => ({
+          id: `cat-${c.id}`,
+          image_url: c.image,
+          products: { name: `Category: ${c.name}` },
+        })),
+      ];
+      setImages(fallbackImgs);
+    } else {
+      setImages(data);
+    }
     setLoading(false);
   };
 
