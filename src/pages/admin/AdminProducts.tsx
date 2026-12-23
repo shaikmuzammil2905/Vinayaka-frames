@@ -4,6 +4,36 @@ import { Plus, Edit, Trash2, Loader2, Image as ImageIcon, X, Save, ArrowLeft, Re
 import toast from 'react-hot-toast';
 import { uploadImageHelper, uploadMultipleImagesHelper } from '../../lib/imageUtils';
 import { getUniqueSlug, slugify } from '../../lib/slugUtils';
+import { PRODUCTS, CATEGORIES } from '../../data/mockData';
+
+const FALLBACK_ADMIN_PRODUCTS = PRODUCTS.map((p) => ({
+  id: p.id,
+  name: p.name,
+  slug: p.slug || p.id,
+  description: p.description,
+  price: p.price,
+  original_price: p.originalPrice || null,
+  discount: p.discount || null,
+  category_id: p.category,
+  categories: { name: p.category },
+  customizable: p.customizable,
+  photo_upload: !!p.personalization?.photoUpload,
+  custom_name: !!p.personalization?.customName,
+  custom_message: !!p.personalization?.customMessage,
+  stock: p.stock,
+  is_new: !!p.isNew,
+  is_best_seller: !!p.isBestSeller,
+  is_trending: !!p.isTrending,
+  active: true,
+  product_images: (p.images || []).map((url, idx) => ({
+    id: `${p.id}-img-${idx}`,
+    image_url: url,
+    cloudinary_public_id: '',
+    is_main: idx === 0,
+  })),
+  sizes: p.sizes,
+  finishTypes: p.finishTypes,
+}));
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Text Input' },
@@ -111,14 +141,22 @@ export const AdminProducts = () => {
       .from('products')
       .select('*, categories(name), product_images(id, image_url, cloudinary_public_id, is_main)')
       .order('created_at', { ascending: false });
-    if (error) toast.error('Failed to load products');
-    else setProducts(data || []);
+    if (error || !data || data.length === 0) {
+      if (error) console.warn('Using fallback products in admin:', error.message);
+      setProducts(FALLBACK_ADMIN_PRODUCTS);
+    } else {
+      setProducts(data);
+    }
     setLoading(false);
   };
 
   const fetchCategories = async () => {
-    const { data } = await supabase.from('categories').select('id, name').order('name');
-    setCategories(data || []);
+    const { data, error } = await supabase.from('categories').select('id, name').order('name');
+    if (error || !data || data.length === 0) {
+      setCategories(CATEGORIES.map((c) => ({ id: c.id, name: c.name })));
+    } else {
+      setCategories(data);
+    }
   };
 
   const generateSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');

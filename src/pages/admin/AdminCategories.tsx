@@ -4,6 +4,7 @@ import { Plus, Edit, Trash2, Loader2, Image as ImageIcon, X, Save, RefreshCw, Li
 import toast from 'react-hot-toast';
 import { uploadImageHelper } from '../../lib/imageUtils';
 import { getUniqueSlug, slugify } from '../../lib/slugUtils';
+import { CATEGORIES } from '../../data/mockData';
 
 export const AdminCategories = () => {
   const [categories, setCategories] = useState<any[]>([]);
@@ -23,8 +24,20 @@ export const AdminCategories = () => {
       .from('categories')
       .select('*')
       .order('created_at', { ascending: true });
-    if (error) toast.error('Failed to load categories');
-    else setCategories(data || []);
+    if (error || !data || data.length === 0) {
+      if (error) console.warn('Using fallback categories in admin:', error.message);
+      setCategories(
+        CATEGORIES.map((c) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          image_url: c.image,
+          active: true,
+        }))
+      );
+    } else {
+      setCategories(data);
+    }
     setLoading(false);
   };
 
